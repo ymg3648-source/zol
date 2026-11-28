@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: publish
+  group: deploy-site
   cancel-in-progress: false
 
 jobs:

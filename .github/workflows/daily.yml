@@ -22,30 +22,30 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: התקנת הסורק
+        run: pip install --quiet "il-supermarket-scraper==1.0.8"
+
       - name: הורדת קובצי המחירים מהרשתות
         continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: "1"
+          # 9 רשתות: שופרסל, רמי לוי, אושר עד, ויקטורי, חצי חינם, יוחננוף, קרפור/יינות ביתן, מחסני השוק, סטופ מרקט
+          SCRAPERS: ${{ vars.SCRAPERS || 'SHUFERSAL,RAMI_LEVY,OSHER_AD,VICTORY_NEW_SOURCE,HAZI_HINAM,YOHANANOF,YAYNO_BITAN_AND_CARREFOUR,MAHSANI_ASHUK_NEW_SOURCE,STOP_MARKET' }}
+          FILE_TYPES: ${{ vars.FILE_TYPES || 'STORE_FILE,PRICE_FULL_FILE' }}
         run: |
           mkdir -p dumps
-          # 9 רשתות: שופרסל, רמי לוי, אושר עד, ויקטורי, חצי חינם, יוחננוף, קרפור/יינות ביתן, מחסני השוק, סטופ מרקט
-          # עד שעתיים וחצי להורדה; אחרי זה ממשיכים עם מה שהספיק לרדת
-          # --init מעביר את אות העצירה לסורק; -k הורג אם הוא לא נעצר; ובסוף מוחקים את הקונטיינר בכל מקרה
-          timeout -k 60s 150m docker run --rm --init --name scraper -v "$PWD/dumps:/usr/src/app/dumps" \
-            -e PYTHONUNBUFFERED=1 \
-            -e ENABLED_FILE_TYPES="${{ vars.FILE_TYPES || 'STORE_FILE,PRICE_FULL_FILE' }}" \
-            -e NUMBER_OF_PROCESSES=5 \
-            -e ENABLED_SCRAPERS="${{ vars.SCRAPERS || 'SHUFERSAL,RAMI_LEVY,OSHER_AD,VICTORY_NEW_SOURCE,HAZI_HINAM,YOHANANOF,YAYNO_BITAN_AND_CARREFOUR,MAHSANI_ASHUK_NEW_SOURCE,STOP_MARKET' }}" \
-            erlichsefi/israeli-supermarket-scarpers:latest || echo "ההורדה נעצרה (זמן או שגיאה) – ממשיכים עם מה שירד"
-          docker rm -f scraper >/dev/null 2>&1 || true
+          # סבב אחד בלבד ויוצאים. רשת אחת אטית לא תתקע את הכל: עד 90 דקות, ואז ממשיכים עם מה שירד
+          timeout -k 60s 90m python scripts/scrape.py || echo "ההורדה נעצרה (זמן או שגיאה) – ממשיכים עם מה שירד"
 
       - name: בדיקה שהורדו קבצים
         run: |
           echo "קבצים שהורדו לפי רשת:"
           for d in dumps/*/ ; do [ -d "$d" ] && echo "  $(basename "$d"): $(find "$d" -type f | wc -l)"; done
           echo "סה\"כ: $(find dumps -type f | wc -l)"
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.12"
 
       - name: עיבוד הנתונים
         run: python scripts/build_data.py dumps site

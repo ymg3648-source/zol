@@ -276,3 +276,6 @@ loadReal().then(()=>{
   if(!REAL && !Object.keys(basket).length){ ["0","1","2","3","21","25"].forEach(i=>basket[i]=1); }
   setUpdated(); buildPlaces(); setPlaceInput(); render();
 });
+
+/* קישור "ניהול משתמשים" מופיע רק למנהלים */
+fetch("/__me",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(j&&j.admin===true){ const a=document.getElementById("adminLink"); if(a) a.hidden=false; } }).catch(()=>{});

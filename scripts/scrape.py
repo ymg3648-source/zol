@@ -19,5 +19,5 @@ runner = MainScrapperRunner(
     output_configuration={"output_mode": "disk", "base_storage_path": "dumps"},
     status_configuration={"database_type": "json", "base_path": "dumps/status"},
 )
-runner.run(files_types=types, single_pass=True)
+runner.run(files_types=types, single_pass=True, when_date="latest")
 print("ההורדה הסתיימה.")

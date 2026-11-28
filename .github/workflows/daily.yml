@@ -7,7 +7,7 @@ on:
   workflow_dispatch:          # מאפשר להריץ ידנית מהלשונית Actions
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -49,6 +49,17 @@ jobs:
 
       - name: עיבוד הנתונים
         run: python scripts/build_data.py dumps site
+
+      - name: העלאה לענף site (ממנו Cloudflare Pages מגיש את האתר)
+        run: |
+          rm -rf /tmp/pub && mkdir -p /tmp/pub && cp -r site /tmp/pub/site
+          cd /tmp/pub
+          git init -q -b site
+          git config user.name "zol-bot"
+          git config user.email "zol-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "עדכון מחירים $(date -u +%F)"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

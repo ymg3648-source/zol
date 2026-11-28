@@ -11,11 +11,15 @@ const enc = new TextEncoder();
 
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 
+/* מנקה סימני כיווניות נסתרים (נפוצים בהעתקה של עברית), מאחד צורת תווים, ושם משתמש בלי תלות באותיות גדולות/קטנות */
+const clean = s => String(s || "").normalize("NFC").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "").trim();
+const normUser = s => clean(s).toLowerCase();
+
 function parseUsers(raw){
   const m = new Map();
   for (const part of String(raw || "").split(",")) {
     const i = part.indexOf(":");
-    if (i > 0) { const u = part.slice(0,i).trim(), p = part.slice(i+1).trim(); if (u && p) m.set(u, p); }
+    if (i > 0) { const u = normUser(part.slice(0,i)), p = clean(part.slice(i+1)); if (u && p) m.set(u, p); }
   }
   return m;
 }
@@ -107,7 +111,7 @@ export async function onRequest(ctx){
     const origin = request.headers.get("Origin");
     if (origin && origin !== url.origin) return loginPage("בקשה לא תקינה.", 403);
     let u = "", p = "";
-    try { const f = await request.formData(); u = String(f.get("u") || "").trim().slice(0,100); p = String(f.get("p") || "").slice(0,200); } catch {}
+    try { const f = await request.formData(); u = normUser(f.get("u")).slice(0,100); p = clean(f.get("p")).slice(0,200); } catch {}
     const expected = users.get(u);
     const ok = await same(p, expected ?? "\u0000no-such-user\u0000") && expected !== undefined;
     if (!ok) {

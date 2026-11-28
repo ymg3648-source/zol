@@ -61,17 +61,21 @@ async function getMember(env, u){
 /* מחזיר {user, admin} או null */
 async function session(req, env, key, admins){
   const c = getCookie(req, COOKIE); if (!c) return null;
-  const [u64, exp, sig] = c.split("."); if (!u64 || !exp || !sig) return null;
+  const parts = c.split(".");
+  const [u64, exp] = parts, sig = parts[parts.length - 1], ver = parts.length === 4 ? parts[2] : "0";
+  if (!u64 || !exp || !sig || parts.length < 3 || parts.length > 4) return null;
   if (!(+exp > Date.now() / 1000)) return null;
-  if (!(await same(sig, await sign(key, `${u64}.${exp}`)))) return null;
+  const signed = parts.length === 4 ? `${u64}.${exp}.${ver}` : `${u64}.${exp}`;
+  if (!(await same(sig, await sign(key, signed)))) return null;
   let user; try { user = new TextDecoder().decode(unb64u(u64)); } catch { return null; }
   if (admins.has(user)) return {user, admin:true};
   const m = await getMember(env, user);
-  return m && m.st === "ok" ? {user, admin:false} : null;
+  return m && m.st === "ok" && String(m.v || 0) === (ver || "0") ? {user, admin:false} : null;
 }
-async function cookieFor(key, u){
+async function cookieFor(key, u, v){
   const u64 = b64u(enc.encode(u)), exp = Math.floor(Date.now() / 1000) + DAYS * 86400;
-  return `${COOKIE}=${u64}.${exp}.${await sign(key, `${u64}.${exp}`)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
+  const body = v ? `${u64}.${exp}.${v}` : `${u64}.${exp}`;
+  return `${COOKIE}=${body}.${await sign(key, body)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 const SEC_HEADERS = {
@@ -113,6 +117,12 @@ a{color:var(--brand)}
 ul.us{list-style:none;padding:0;margin:0}ul.us li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
 ul.us .who{flex:1 1 200px}ul.us .who b{display:block}ul.us .who span{font-size:.85rem;color:var(--muted)}
 ul.us form{display:inline}.acts{display:flex;gap:6px}
+.acts{flex-wrap:wrap;align-items:center}.pw{display:flex!important;gap:6px}.pw input{width:150px;padding:8px 10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.card span{display:block;font-size:.85rem;color:var(--muted)}.card b{display:block;font-size:1.35rem;margin-top:4px}
+.card.hl{border-color:var(--brand)}.card.hl b{color:var(--brand)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}
 </style></head><body><main>
 <h1><span aria-hidden="true">🛒</span> איפה הכי זול?</h1>
 ${body}
@@ -147,7 +157,7 @@ ${note(msg)}
 <p class="alt"><a href="/">חזרה לכניסה</a></p>`, status);
 }
 
-async function adminPage(env, msg){
+async function adminPage(env, url, msg, err){
   const rows = { pending: [], ok: [] };
   let cursor;
   do {
@@ -158,18 +168,47 @@ async function adminPage(env, msg){
     }
     cursor = r.list_complete ? null : r.cursor;
   } while (cursor);
+
+  // מצב המערכת: נקרא מקובץ הנתונים שהרובוט מפרסם כל יום
+  let meta = null;
+  try { const r = await env.ASSETS.fetch(new Request(url.origin + "/data/meta.json")); if (r.ok) meta = await r.json(); } catch {}
+  const num = n => Number(n || 0).toLocaleString("he-IL");
+  const card = (label, value, hl) => `<div class="card${hl ? " hl" : ""}"><span>${label}</span><b>${value}</b></div>`;
+  const status = `<div class="cards">
+${card("עדכון מחירים אחרון", meta && meta.updated ? esc(meta.updated) : "עוד אין (גרסת דוגמה)", true)}
+${card("רשתות", meta ? num(meta.chains && meta.chains.length) : "–")}
+${card("סניפים", meta ? num(meta.stores && meta.stores.length) : "–")}
+${card("מוצרים", meta ? num(meta.products && meta.products.length) : "–")}
+${card("משתמשים מאושרים", num(rows.ok.length))}
+${card("ממתינים לאישור", num(rows.pending.length), rows.pending.length > 0)}
+</div>`;
+
   const when = ts => new Date(ts).toLocaleDateString("he-IL", {timeZone:"Asia/Jerusalem"});
-  const btn = (u, a, label, cls = "sm") => `<form method="post" action="/__admin"><input type="hidden" name="u" value="${esc(u)}"><input type="hidden" name="a" value="${a}"><button class="${cls}" type="submit" aria-label="${label} ${esc(u)}">${label}</button></form>`;
+  const hid = (u, a) => `<input type="hidden" name="u" value="${esc(u)}"><input type="hidden" name="a" value="${a}">`;
+  const btn = (u, a, label, cls = "sm") => `<form method="post" action="/__admin">${hid(u, a)}<button class="${cls}" type="submit" aria-label="${label} – ${esc(u)}">${label}</button></form>`;
+  const pw = u => `<form method="post" action="/__admin" class="pw">${hid(u, "password")}<label class="sr" for="pw-${esc(u)}">סיסמה חדשה ל-${esc(u)}</label><input id="pw-${esc(u)}" name="p" type="password" autocomplete="new-password" minlength="8" maxlength="200" required placeholder="סיסמה חדשה"><button class="sm" type="submit">שמור</button></form>`;
   const li = (m, acts) => `<li><div class="who"><b>${esc(m.n || m.u)}</b><span>שם משתמש: ${esc(m.u)} · ${when(m.ts)}</span></div><div class="acts">${acts}</div></li>`;
   const pend = rows.pending.sort((a,b) => a.ts - b.ts).map(m => li(m, btn(m.u,"approve","אישור") + btn(m.u,"delete","דחייה","sm ghost"))).join("");
-  const ok = rows.ok.sort((a,b) => a.ts - b.ts).map(m => li(m, btn(m.u,"block","חסימה","sm ghost"))).join("");
-  return page("ניהול משתמשים", `<p>כאן מאשרים או דוחים בקשות הרשמה. <a href="/">חזרה לאתר</a></p>
-${note(msg, "ok")}
+  const ok = rows.ok.sort((a,b) => a.ts - b.ts).map(m => li(m, pw(m.u) + btn(m.u,"block","חסימה","sm ghost"))).join("");
+  return page("ניהול", `<p>ניהול האתר והמשתמשים. <a href="/">← לאתר</a></p>
+${note(msg, "ok")}${note(err)}
+<h2>מצב המערכת</h2>
+${status}
+<h2>הוספת משתמש</h2>
+<form method="post" action="/__admin" class="add">
+<input type="hidden" name="a" value="add">
+<div class="grid3">
+<div><label for="an">שם</label><input id="an" name="n" required maxlength="60" autocomplete="off"></div>
+<div><label for="au">שם משתמש</label><input id="au" name="u" required minlength="2" maxlength="30" autocapitalize="none" spellcheck="false" autocomplete="off"></div>
+<div><label for="ap">סיסמה (8+ תווים)</label><input id="ap" name="p" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></div>
+</div>
+<button type="submit">הוסף משתמש</button>
+</form>
 <h2>ממתינים לאישור (${rows.pending.length})</h2>
 ${pend ? `<ul class="us">${pend}</ul>` : "<p>אין בקשות חדשות.</p>"}
-<h2>משתמשים מאושרים (${rows.ok.length})</h2>
+<h2>משתמשים (${rows.ok.length})</h2>
 ${ok ? `<ul class="us">${ok}</ul>` : "<p>עדיין אין.</p>"}
-<p class="hint">חסימה מוחקת את המשתמש. מנהלים מוגדרים בסוד USERS ב-Cloudflare ולא מופיעים כאן.</p>`, 200, true);
+<p class="hint">סיסמה חדשה מנתקת את המשתמש עד שייכנס שוב איתה. חסימה מוחקת את המשתמש. מנהלים מוגדרים בסוד USERS ב-Cloudflare ולא מופיעים כאן.</p>`, 200, true);
 }
 
 const USER_RE = /^[\p{L}\p{N}._-]{2,30}$/u;
@@ -206,14 +245,14 @@ export async function onRequest(ctx){
   if (url.pathname === "/__login" && isPost) {
     const f = await form();
     const u = normUser(f.get("u")).slice(0,100), p = clean(f.get("p")).slice(0,200);
-    let ok = false, pending = false;
+    let ok = false, pending = false, ver = 0;
     if (admins.has(u)) {
       ok = await same(p, admins.get(u));
     } else {
       const m = await getMember(env, u);
       if (m && m.h && m.s) {
         const good = await same(await pbkdf2(p, unb64u(m.s)), m.h);
-        if (good && m.st === "ok") ok = true; else if (good) pending = true;
+        if (good && m.st === "ok") { ok = true; ver = m.v || 0; } else if (good) pending = true;
       } else {
         await same(p, "\u0000no-such-user\u0000");
       }
@@ -223,7 +262,7 @@ export async function onRequest(ctx){
       return pending ? loginPage("הבקשה שלך עדיין ממתינה לאישור המנהל.", 403)
                      : loginPage("שם המשתמש או הסיסמה שגויים.", 401);
     }
-    return new Response(null, {status: 303, headers: {"Location": "/", "Cache-Control": "no-store", "Set-Cookie": await cookieFor(key, u)}});
+    return new Response(null, {status: 303, headers: {"Location": "/", "Cache-Control": "no-store", "Set-Cookie": await cookieFor(key, u, ver)}});
   }
 
   if (url.pathname === "/__register") {
@@ -262,13 +301,33 @@ export async function onRequest(ctx){
     if (isPost) {
       const f = await form();
       const u = normUser(f.get("u")), a = String(f.get("a") || "");
+      let err = "";
       const m = await getMember(env, u);
-      if (m && a === "approve") { m.st = "ok"; await env.ZOL_KV.put(kvKey(u), JSON.stringify(m), {metadata: {st: "ok"}}); msg = `המשתמש ${u} אושר.`; }
+      if (a === "add") {
+        const n = clean(f.get("n")).slice(0,60), p = clean(f.get("p"));
+        if (!USER_RE.test(u)) err = "שם המשתמש לא תקין: 2–30 אותיות, ספרות, נקודה, מקף או קו תחתון.";
+        else if (!n) err = "צריך לכתוב שם.";
+        else if (p.length < 8 || p.length > 200) err = "הסיסמה צריכה להיות לפחות 8 תווים.";
+        else if (admins.has(u) || m) err = `שם המשתמש ${u} כבר קיים.`;
+        else {
+          const salt = crypto.getRandomValues(new Uint8Array(16));
+          await env.ZOL_KV.put(kvKey(u), JSON.stringify({n, h: await pbkdf2(p, salt), s: b64u(salt), st: "ok", ts: Date.now()}), {metadata: {st: "ok"}});
+          msg = `המשתמש ${u} נוסף ויכול להיכנס.`;
+        }
+      }
+      else if (m && a === "password") {
+        const p = clean(f.get("p"));
+        if (p.length < 8 || p.length > 200) err = "הסיסמה צריכה להיות לפחות 8 תווים.";
+        else { const salt = crypto.getRandomValues(new Uint8Array(16)); m.h = await pbkdf2(p, salt); m.s = b64u(salt); m.v = (m.v || 0) + 1;
+               await env.ZOL_KV.put(kvKey(u), JSON.stringify(m), {metadata: {st: m.st}}); msg = `הסיסמה של ${u} עודכנה.`; }
+      }
+      else if (m && a === "approve") { m.st = "ok"; await env.ZOL_KV.put(kvKey(u), JSON.stringify(m), {metadata: {st: "ok"}}); msg = `המשתמש ${u} אושר.`; }
       else if (m && (a === "delete" || a === "block")) { await env.ZOL_KV.delete(kvKey(u)); msg = a === "block" ? `המשתמש ${u} נחסם.` : `הבקשה של ${u} נדחתה.`; }
-      return new Response(null, {status: 303, headers: {"Location": "/__admin" + (msg ? "?m=" + encodeURIComponent(msg) : ""), "Cache-Control": "no-store"}});
+      const q = msg ? "?m=" + encodeURIComponent(msg) : err ? "?e=" + encodeURIComponent(err) : "";
+      return new Response(null, {status: 303, headers: {"Location": "/__admin" + q, "Cache-Control": "no-store"}});
     }
-    const m = clean(url.searchParams.get("m")).slice(0,120);
-    return adminPage(env, m ? esc(m) : "");
+    const m = clean(url.searchParams.get("m")).slice(0,120), e = clean(url.searchParams.get("e")).slice(0,160);
+    return adminPage(env, url, m ? esc(m) : "", e ? esc(e) : "");
   }
 
   if (s) {

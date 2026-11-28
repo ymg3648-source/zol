@@ -1,0 +1,44 @@
+# פריסה מהירה: כשמשנים את עיצוב האתר או את שער הכניסה – מעלה מיד, עם המחירים האחרונים שכבר נאספו.
+# רץ גם אוטומטית אחרי כל ריצה של הרובוט היומי, כדי שהאתר תמיד יהיה בגרסה העדכנית.
+name: פריסת האתר
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "functions/**", "src/**", "scripts/publish.sh", ".github/workflows/deploy-site.yml"]
+  workflow_run:
+    workflows: ["עדכון מחירים יומי"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: שליפת המחירים האחרונים מהענף site
+        run: |
+          if git fetch -q --depth=1 "https://github.com/${{ github.repository }}.git" site 2>/dev/null \
+             && git ls-tree -d FETCH_HEAD site/data >/dev/null 2>&1 && [ -n "$(git ls-tree FETCH_HEAD site/data)" ]; then
+            git checkout FETCH_HEAD -- site/data
+            echo "נמצאו מחירים: $(ls site/data/p | wc -l) מוצרים"
+          else
+            echo "עוד אין מחירים – האתר יעלה במצב הדגמה"
+          fi
+
+      - name: העלאה לענף site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash scripts/publish.sh

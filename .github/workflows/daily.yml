@@ -8,22 +8,19 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: publish
   cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}   # אפשר להחליף ל-self-hosted (מחשב בישראל)
     timeout-minutes: 300
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: הורדת קובצי המחירים מהרשתות
         continue-on-error: true
@@ -43,7 +40,7 @@ jobs:
           for d in dumps/*/ ; do [ -d "$d" ] && echo "  $(basename "$d"): $(find "$d" -type f | wc -l)"; done
           echo "סה\"כ: $(find dumps -type f | wc -l)"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
@@ -51,19 +48,7 @@ jobs:
         run: python scripts/build_data.py dumps site
 
       - name: העלאה לענף site (ממנו Cloudflare Pages מגיש את האתר)
-        run: |
-          rm -rf /tmp/pub && mkdir -p /tmp/pub && cp -r site /tmp/pub/site
-          cd /tmp/pub
-          git init -q -b site
-          git config user.name "zol-bot"
-          git config user.email "zol-bot@users.noreply.github.com"
-          git add -A
-          git commit -qm "עדכון מחירים $(date -u +%F)"
-          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
-
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash scripts/publish.sh

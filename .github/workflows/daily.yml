@@ -29,7 +29,9 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p dumps
-          docker run --rm -v "$PWD/dumps:/usr/src/app/dumps" \
+          # עד שעתיים וחצי להורדה; אחרי זה ממשיכים עם מה שהספיק לרדת
+          timeout 150m docker run --rm -v "$PWD/dumps:/usr/src/app/dumps" \
+            -e PYTHONUNBUFFERED=1 \
             -e ENABLED_FILE_TYPES="${{ vars.FILE_TYPES || 'STORE_FILE,PRICE_FULL_FILE' }}" \
             -e NUMBER_OF_PROCESSES=5 \
             ${{ vars.SCRAPERS && format('-e ENABLED_SCRAPERS={0}', vars.SCRAPERS) || '' }} \

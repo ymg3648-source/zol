@@ -7,26 +7,29 @@
 
 | קובץ | מה הוא עושה |
 |---|---|
-| `site/index.html` | האתר עצמו |
+| `site/` | האתר עצמו: `index.html`, `app.js`, `style.css`, דפי נגישות/פרטיות/תנאים, `_headers` (כותרות אבטחה) |
+| `functions/_middleware.js` | שער הכניסה – רק משתמשים עם שם וסיסמה נכנסים |
 | `scripts/build_data.py` | מעבד את קובצי המחירים לקבצים שהאתר קורא |
-| `.github/workflows/daily.yml` | הרובוט היומי: מוריד את הקבצים, מעבד ומעלה את האתר |
+| `scripts/publish.sh` | מעלה את האתר לענף `site` |
+| `.github/workflows/daily.yml` | הרובוט היומי: מוריד מחירים, מעבד ומעלה |
+| `.github/workflows/deploy-site.yml` | פריסה מהירה אחרי כל שינוי בעיצוב, ואחרי כל ריצה של הרובוט |
+| `src/` | קבצי מקור (העיצוב לפני הטמעת הגופן, יצירת דפי המידע) |
 
 ההורדה מהרשתות נעשית בעזרת פרויקט הקוד הפתוח
 [israeli-supermarket-scarpers](https://github.com/OpenIsraeliSupermarkets/israeli-supermarket-scarpers).
 
-## העלאה לאוויר – פעם אחת
+## איך זה עובד
 
-1. **פותחים חשבון** ב-[github.com](https://github.com) (חינם).
-2. **יוצרים מאגר חדש**: כפתור ➕ למעלה ← New repository. שם, למשל `zol`. מסמנים **Public** ולוחצים Create.
-3. **מעלים את הקבצים**: בעמוד המאגר ← Add file ← Upload files. גוררים את התיקיות `site` ו-`scripts` ואת `README.md`, ולוחצים Commit changes.
-4. **מוסיפים את הרובוט**: Add file ← Create new file. בשם הקובץ כותבים בדיוק
-   `.github/workflows/daily.yml`
-   מדביקים את התוכן של הקובץ `daily.yml` ולוחצים Commit changes.
-   (ככה כי מחשבים מסתירים לפעמים תיקיות שמתחילות בנקודה.)
-5. **מפעילים את האתר**: Settings ← Pages ← תחת Source בוחרים **GitHub Actions**.
-6. **הרצה ראשונה**: לשונית Actions ← "עדכון מחירים יומי" ← Run workflow. ההרצה לוקחת בערך חצי שעה עד שעתיים.
-7. **האתר באוויר** בכתובת `https://<שם-המשתמש>.github.io/zol/`.
-   מעכשיו הוא יתעדכן לבד כל בוקר.
+1. כל בוקר (05:17) הרובוט ב-GitHub מוריד את קובצי המחירים ומעבד אותם.
+2. התוצאה נדחפת לענף `site`.
+3. Cloudflare Pages (פרויקט `zol`) מגיש את האתר מהענף הזה: https://zol-b4j.pages.dev
+
+## ניהול משתמשים
+
+ב-Cloudflare: Workers & Pages ← zol ← Settings ← Variables and Secrets ← הסוד `USERS`.
+הפורמט: `user1:password1,user2:password2` (בלי פסיקים או נקודתיים בתוך סיסמה).
+אחרי שינוי צריך פריסה מחדש: ב-GitHub ← Actions ← "פריסת האתר" ← Run workflow.
+שינוי הסוד מנתק את כל המחוברים.
 
 ## אם חלק מהרשתות חסרות
 

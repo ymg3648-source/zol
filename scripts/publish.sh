@@ -18,6 +18,9 @@ echo "האתר הועלה לענף site"
 # שליחה ישירה ל-Cloudflare Pages (אם הוגדר הסוד CLOUDFLARE_API_TOKEN ב-GitHub)
 if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
   : "${CLOUDFLARE_ACCOUNT_ID:?}" "${CF_PROJECT:?}"
+  # מנקה רווחים, שורות חדשות ומירכאות שנכנסו בטעות בהדבקת המפתח
+  CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]"')"
+  export CLOUDFLARE_API_TOKEN
   W="npx --yes wrangler@4.169.0"
   $W pages project create "$CF_PROJECT" --production-branch=main >/dev/null 2>&1 || true
   $W pages deploy site --project-name="$CF_PROJECT" --branch=main --commit-dirty=true

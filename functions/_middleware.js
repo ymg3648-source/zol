@@ -6,6 +6,7 @@
  */
 const COOKIE = "zol_auth";
 const DAYS = 30;
+const PUBLIC = new Set(["/site.webmanifest","/favicon.svg","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png","/robots.txt"]);
 const enc = new TextEncoder();
 
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -85,6 +86,9 @@ ${msg ? `<div class="err" role="alert">${msg}</div>` : ""}
 export async function onRequest(ctx){
   const { request, env, next } = ctx;
   const url = new URL(request.url);
+
+  // קבצי ההתקנה כאפליקציה (סמלים ומניפסט) פתוחים: הדפדפן מוריד אותם בלי עוגיית הכניסה. אין בהם מידע.
+  if (PUBLIC.has(url.pathname)) return next();
   const raw = env.USERS || "";
   const users = parseUsers(raw);
 

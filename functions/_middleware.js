@@ -57,13 +57,18 @@ const SEC_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin", // עם no-referrer הדפדפן שולח Origin: null וטופס הכניסה נחסם
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
 
 function loginPage(msg, status = 200){
   const html = `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>כניסה · איפה הכי זול?</title>
+<meta name="theme-color" content="#17703d">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="הכי זול">
 <style>
 :root{--bg:#f6f7f4;--card:#fff;--ink:#1d2a22;--muted:#56645a;--field:#8a978e;--brand:#17703d;--brand-ink:#fff;--warn:#9a4512;--focus:#1a5fd0}
 @media (prefers-color-scheme: dark){:root{--bg:#121714;--card:#1b221d;--ink:#e8eee9;--muted:#a5b2a9;--field:#6d7b71;--brand:#3fbf73;--brand-ink:#0d1a12;--warn:#f0a070;--focus:#8ab4ff}}

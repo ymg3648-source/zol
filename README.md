@@ -22,13 +22,13 @@
 
 1. כל בוקר (05:17) הרובוט ב-GitHub מוריד את קובצי המחירים ומעבד אותם.
 2. התוצאה נדחפת לענף `site`.
-3. Cloudflare Pages (פרויקט `zol`) מגיש את האתר מהענף הזה: https://zol-b4j.pages.dev
+3. הרובוט שולח את האתר ישירות ל-Cloudflare Pages (פרויקט `zol-site`) בעזרת הסוד `CLOUDFLARE_API_TOKEN`: https://zol-site.pages.dev
 
 ## ניהול משתמשים
 
-ב-Cloudflare: Workers & Pages ← zol ← Settings ← Variables and Secrets ← הסוד `USERS`.
+ב-Cloudflare: Workers & Pages ← zol-site ← Settings ← Variables and Secrets ← הסוד `USERS`.
 הפורמט: `user1:password1,user2:password2` (בלי פסיקים או נקודתיים בתוך סיסמה).
-אחרי שינוי צריך פריסה מחדש: ב-GitHub ← Actions ← "פריסת האתר" ← Run workflow.
+ב-Cloudflare: Workers & Pages ← zol-site. אחרי שינוי צריך פריסה מחדש: ב-GitHub ← Actions ← "פריסת האתר" ← Run workflow.
 שינוי הסוד מנתק את כל המחוברים.
 
 ## אם חלק מהרשתות חסרות

@@ -34,16 +34,53 @@ REGIONS = {
     "נגב ואילת": ["באר שבע","דימונה","ערד","ירוחם","מצפה רמון","אילת","רהט","עומר","להבים","מיתר","חורה",
              "כסיפה","תל שבע","ירוחם"],
 }
-def norm_city(s):
+def clean_text(s):
     s = (s or "").strip()
     s = re.sub(r"[\"'׳״\-–_.,()]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
-    s = s.replace("קרית", "קריית").replace("תל אביב יפו", "תל אביב יפו")
+    return s.replace("קרית", "קריית")
+
+def norm_city(s):
+    s = clean_text(s)
     aliases = {"ת א": "תל אביב יפו", "תא": "תל אביב יפו", "תל אביב": "תל אביב יפו", "פ ת": "פתח תקווה",
                "פתח תקוה": "פתח תקווה", "ראשלצ": "ראשון לציון", "ראשל צ": "ראשון לציון", "ב ש": "באר שבע",
                "י ם": "ירושלים", "ירושלם": "ירושלים", "מודיעין": "מודיעין מכבים רעות", "יוקנעם": "יקנעם עילית"}
     return aliases.get(s, s)
 REGION_OF = {norm_city(c): r for r, cs in REGIONS.items() for c in cs}
+
+# Many chains publish a city CODE (or nothing) instead of a city name.
+# Then we guess the city from the store name / address ("אשקלון בת הדר", "שלי ת"א- בן יהודה").
+EXTRA_PLACES = {
+    # neighbourhoods / short forms -> city
+    "תלפיות": "ירושלים", "גבעת שאול": "ירושלים", "שמגר": "ירושלים", "רוממה": "ירושלים", "פסגת זאב": "ירושלים",
+    "רמות": "ירושלים", "גילה": "ירושלים", "הר חוצבים": "ירושלים", "קטמון": "ירושלים", "י ם": "ירושלים",
+    "ת א": "תל אביב יפו", "תא": "תל אביב יפו", "יפו": "תל אביב יפו", "רמת אביב": "תל אביב יפו",
+    "פ ת": "פתח תקווה", "פתח תקוה": "פתח תקווה", "סגולה": "פתח תקווה", "ראשלצ": "ראשון לציון",
+    "ראשל צ": "ראשון לציון", "ראשון": "ראשון לציון", "ב ש": "באר שבע", "עד הלום": "אשדוד",
+}
+EXTRA_CITIES = ["ירושלים", "גבעת זאב", "צור יצחק", "כוכב יאיר", "חריש", "כפר קאסם", "ג'לג'וליה", "ג׳סר א זרקא",
+    "קריית טבעון", "רמת ישי", "עתלית", "גבעת עדה", "בנימינה", "אליכין", "שלומי", "חצור הגלילית", "ראש פינה",
+    "מגאר", "דאלית אל כרמל", "עספיא", "יפיע", "ריינה", "כפר ורדים", "מעלה אפרים", "קרני שומרון", "עמנואל",
+    "כוכב יעקב", "תל מונד", "כפר ויתקין", "משמר השבעה", "בית דגן", "גבעת ברנר", "קריית עקרון", "באר טוביה",
+    "כנות", "ניר צבי", "בני עי\"ש", "גן רווה", "שלומית", "ספיר", "קציעות", "באר מילכה"]
+_PLACES = {}
+for _r, _cs in REGIONS.items():
+    for _c in _cs:
+        _PLACES[clean_text(_c)] = norm_city(_c)
+        _PLACES[norm_city(_c)] = norm_city(_c)
+for _c in EXTRA_CITIES:
+    _PLACES[clean_text(_c)] = norm_city(_c)
+for _k, _v in EXTRA_PLACES.items():
+    if _v:
+        _PLACES[clean_text(_k)] = norm_city(_v)
+_PLACE_KEYS = sorted(_PLACES, key=len, reverse=True)
+
+def guess_city(*texts):
+    t = " " + clean_text(" ".join(x or "" for x in texts)) + " "
+    for k in _PLACE_KEYS:
+        if f" {k} " in t:
+            return _PLACES[k]
+    return ""
 
 # ---------- reading files ----------
 def read_bytes(path):
@@ -111,6 +148,7 @@ def main(dumps, site):
     names = defaultdict(Counter)    # code -> names
     full_seen = set()               # (chain, store) that had a PriceFull file
     price_files, store_files = [], []
+    raw_cities = defaultdict(Counter)
 
     for dirpath, _, files in os.walk(dumps):
         folder = os.path.basename(dirpath)
@@ -138,6 +176,9 @@ def main(dumps, site):
             if city.isdigit():
                 city = ""          # some chains publish a city code instead of a name
             city = norm_city(city)
+            raw_cities[chain_id][city or "(ריק/קוד)"] += 1
+            if not city:
+                city = guess_city(child(el, "StoreName"), child(el, "Address"))
             stores[(chain_id, clean_id(sid))] = {
                 "chain": chain_id,
                 "name": (child(el, "StoreName") or "").strip(),
@@ -215,8 +256,11 @@ def main(dumps, site):
 
     print(f"chains={len(chains)} stores={len(store_keys)} products={len(codes)}")
     for c in chains:
-        n = sum(1 for k in store_keys if k[0] == c)
-        print(f"  {chain_names.get(c, c)} ({c}): {n} stores")
+        ks = [k for k in store_keys if k[0] == c]
+        known = sum(1 for k in ks if stores[k]["city"])
+        print(f"  {chain_names.get(c, c)} ({c}): {len(ks)} stores, city known for {known}")
+        print("     city field sample:", raw_cities[c].most_common(6))
+        print("     unknown:", [stores[k]["name"] for k in ks if not stores[k]["city"]][:15])
     if not codes:
         print("WARNING: no products found – check the download step")
         sys.exit(1)

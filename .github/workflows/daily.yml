@@ -1,0 +1,56 @@
+# הרובוט היומי: מוריד את קובצי המחירים של הרשתות, מעבד אותם ומעלה את האתר.
+name: עדכון מחירים יומי
+
+on:
+  schedule:
+    - cron: "17 3 * * *"     # כל יום בסביבות 05:17 שעון ישראל (03:17 UTC)
+  workflow_dispatch:          # מאפשר להריץ ידנית מהלשונית Actions
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}   # אפשר להחליף ל-self-hosted (מחשב בישראל)
+    timeout-minutes: 300
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: הורדת קובצי המחירים מהרשתות
+        continue-on-error: true
+        run: |
+          mkdir -p dumps
+          docker run --rm -v "$PWD/dumps:/usr/src/app/dumps" \
+            -e ENABLED_FILE_TYPES="${{ vars.FILE_TYPES || 'STORE_FILE,PRICE_FULL_FILE' }}" \
+            -e NUMBER_OF_PROCESSES=5 \
+            ${{ vars.SCRAPERS && format('-e ENABLED_SCRAPERS={0}', vars.SCRAPERS) || '' }} \
+            erlichsefi/israeli-supermarket-scarpers:latest
+
+      - name: בדיקה שהורדו קבצים
+        run: |
+          echo "קבצים שהורדו לפי רשת:"
+          for d in dumps/*/ ; do [ -d "$d" ] && echo "  $(basename "$d"): $(find "$d" -type f | wc -l)"; done
+          echo "סה\"כ: $(find dumps -type f | wc -l)"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: עיבוד הנתונים
+        run: python scripts/build_data.py dumps site
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

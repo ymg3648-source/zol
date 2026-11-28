@@ -249,6 +249,11 @@ export async function onRequest(ctx){
 
   const s = await session(request, env, key, admins);
 
+  if (url.pathname === "/__me") {
+    return new Response(JSON.stringify(s ? {admin: s.admin} : {}), {status: s ? 200 : 401,
+      headers: {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}});
+  }
+
   if (url.pathname === "/__admin") {
     if (!s) return loginPage("", 401);
     if (!s.admin) return page("אין הרשאה", `<p>הדף הזה מיועד למנהלי האתר בלבד. <a href="/">חזרה לאתר</a></p>`, 403);

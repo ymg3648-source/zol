@@ -50,7 +50,7 @@ const SEC_HEADERS = {
   "X-Robots-Tag": "noindex, nofollow",
   "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "same-origin", // עם no-referrer הדפדפן שולח Origin: null וטופס הכניסה נחסם
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };

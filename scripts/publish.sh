@@ -19,7 +19,10 @@ echo "האתר הועלה לענף site"
 if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
   : "${CLOUDFLARE_ACCOUNT_ID:?}" "${CF_PROJECT:?}"
   # מנקה רווחים, שורות חדשות ומירכאות שנכנסו בטעות בהדבקת המפתח
-  CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]"')"
+  T="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -cd 'A-Za-z0-9_-')"
+  case "$T" in *cfut_*) T="cfut_${T#*cfut_}";; esac
+  echo "בדיקת מפתח: אורך ${#T}, מתחיל ב-cfut_: $([ "${T#cfut_}" != "$T" ] && echo כן || echo לא)"
+  CLOUDFLARE_API_TOKEN="$T"
   export CLOUDFLARE_API_TOKEN
   W="npx --yes wrangler@4.169.0"
   $W pages project create "$CF_PROJECT" --production-branch=main >/dev/null 2>&1 || true

@@ -51,4 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d4b6d8cfe614acbd23e9acec140236dd
+          CF_PROJECT: zol-site
         run: bash scripts/publish.sh

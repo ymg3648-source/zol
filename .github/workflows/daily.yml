@@ -26,12 +26,13 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p dumps
+          # 9 רשתות: שופרסל, רמי לוי, אושר עד, ויקטורי, חצי חינם, יוחננוף, קרפור/יינות ביתן, מחסני השוק, סטופ מרקט
           # עד שעתיים וחצי להורדה; אחרי זה ממשיכים עם מה שהספיק לרדת
           timeout 150m docker run --rm -v "$PWD/dumps:/usr/src/app/dumps" \
             -e PYTHONUNBUFFERED=1 \
             -e ENABLED_FILE_TYPES="${{ vars.FILE_TYPES || 'STORE_FILE,PRICE_FULL_FILE' }}" \
             -e NUMBER_OF_PROCESSES=5 \
-            ${{ vars.SCRAPERS && format('-e ENABLED_SCRAPERS={0}', vars.SCRAPERS) || '' }} \
+            -e ENABLED_SCRAPERS="${{ vars.SCRAPERS || 'SHUFERSAL,RAMI_LEVY,OSHER_AD,VICTORY_NEW_SOURCE,HAZI_HINAM,YOHANANOF,YAYNO_BITAN_AND_CARREFOUR,MAHSANI_ASHUK_NEW_SOURCE,STOP_MARKET' }}" \
             erlichsefi/israeli-supermarket-scarpers:latest
 
       - name: בדיקה שהורדו קבצים

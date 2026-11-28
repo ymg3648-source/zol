@@ -14,3 +14,14 @@ git add -A
 git commit -qm "עדכון האתר $(date -u +%F)"
 git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site
 echo "האתר הועלה לענף site"
+
+# שליחה ישירה ל-Cloudflare Pages (אם הוגדר הסוד CLOUDFLARE_API_TOKEN ב-GitHub)
+if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+  : "${CLOUDFLARE_ACCOUNT_ID:?}" "${CF_PROJECT:?}"
+  W="npx --yes wrangler@4.169.0"
+  $W pages project create "$CF_PROJECT" --production-branch=main >/dev/null 2>&1 || true
+  $W pages deploy site --project-name="$CF_PROJECT" --branch=main --commit-dirty=true
+  echo "האתר נשלח ל-Cloudflare (פרויקט $CF_PROJECT)"
+else
+  echo "אין CLOUDFLARE_API_TOKEN – מדלג על שליחה ישירה ל-Cloudflare"
+fi

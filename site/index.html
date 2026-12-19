@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>איפה הכי זול? השוואת סל קניות</title>
+<meta name="description" content="בונים סל קניות, בוחרים עיר או אזור, ורואים באיזה סניף הוא יעלה הכי פחות. מחירים מתעדכנים מדי יום מקובצי שקיפות המחירים של רשתות השיווק.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#17703d">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="הכי זול">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן הראשי</a>
+<header>
+  <div class="wrap">
+    <h1><span aria-hidden="true">🛒 </span>איפה הכי זול?</h1>
+    <p>בונים סל, בוחרים עיר – ורואים באיזה סופר הוא יעלה הכי פחות.</p>
+    <span class="demo" id="updated">טוען נתונים…</span>
+  </div>
+</header>
+
+<main id="main" class="app" tabindex="-1">
+  <section class="card" aria-labelledby="h-basket">
+    <h2 id="h-basket">1. הסל שלי</h2>
+    <div class="row">
+      <div class="ac">
+        <label for="city">עיר או אזור</label>
+        <input type="search" id="city" placeholder="כל הארץ · הקלידו עיר או אזור…" autocomplete="off" aria-describedby="city-help">
+        <span id="city-help" class="sr">הקלידו שם עיר או אזור ובחרו מהרשימה. השאירו ריק לכל הארץ.</span>
+        <ul class="results" id="cityres"></ul>
+      </div>
+      <div class="ac">
+        <label for="q">הוספת מוצר</label>
+        <input type="search" id="q" placeholder="הקלידו מוצר ולחצו Enter…" autocomplete="off" aria-describedby="q-help">
+        <span id="q-help" class="sr">הקלידו שם מוצר. חצים למעלה ולמטה לבחירה, Enter להוספה לסל.</span>
+        <ul class="results" id="results"></ul>
+      </div>
+    </div>
+    <ul class="basket" id="basket" aria-label="המוצרים בסל"></ul>
+    <div class="actions">
+      <span class="more" id="count" aria-live="polite"></span>
+      <button type="button" class="btn ghost" id="clear">ניקוי הסל</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-out">
+    <h2 id="h-out">2. איפה הכי זול</h2>
+    <div class="tabs" id="tabs" role="group" aria-label="סידור התוצאות">
+      <button type="button" class="tab" data-g="price" aria-pressed="true">לפי מחיר</button>
+      <button type="button" class="tab" data-g="chain" aria-pressed="false">לפי רשת</button>
+      <button type="button" class="tab" data-g="region" aria-pressed="false">לפי אזור</button>
+      <button type="button" class="tab" data-g="city" aria-pressed="false">לפי עיר</button>
+    </div>
+    <div id="out" aria-live="polite" aria-busy="false"></div>
+  </section>
+</main>
+
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+
+<footer>
+  המחירים מתעדכנים מדי יום מקובצי שקיפות המחירים שהרשתות מפרסמות לפי חוק.<br>
+  <span id="foot"></span>
+  <nav aria-label="מידע נוסף">
+    <a href="accessibility.html">הצהרת נגישות</a>
+    <a href="privacy.html">מדיניות פרטיות</a>
+    <a href="terms.html">תנאי שימוש</a>
+    <a href="/__admin" id="adminLink" hidden>ניהול משתמשים</a>
+    <a href="/__logout">יציאה</a>
+  </nav>
+</footer>
+<noscript><p class="empty">כדי להשתמש באתר צריך להפעיל JavaScript בדפדפן.</p></noscript>
+</body>
+</html>
